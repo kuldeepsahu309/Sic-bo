@@ -1,0 +1,1119 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sic Bo 骰寶 — Table</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700;900&family=Barlow:wght@400;500;600;700&family=Barlow+Semi+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+/* ============================================================= *
+ *  SIC BO 骰寶 — shared-screen table for up to 20 players
+ *  Single self-contained file. No build, no server, no chips.
+ * ============================================================= */
+:root{
+  --bg:#070a08;
+  --felt-1:#17624a;
+  --felt-2:#0c3a2b;
+  --felt-3:#06201a;
+  --panel:#0b1712;
+  --panel-2:#0e1d16;
+  --gold:#d8b44a;
+  --gold-lt:#f3dc86;
+  --gold-dk:#9a7b26;
+  --red:#cf3b2f;
+  --red-lt:#e85a4c;
+  --cream:#f5ecd4;
+  --ink:#f2eddf;
+  --muted:#9db0a5;
+  --muted-2:#6f847a;
+  --line:rgba(216,180,74,.32);
+  --line-soft:rgba(216,180,74,.16);
+  --win:#4ee29a;
+  --win-glow:rgba(78,226,154,.55);
+  --shadow:0 14px 40px rgba(0,0,0,.55);
+  --font-display:'Cinzel','Playfair Display',Georgia,'Times New Roman',serif;
+  --font-ui:'Barlow','Segoe UI',system-ui,sans-serif;
+  --font-cond:'Barlow Semi Condensed','Barlow','Segoe UI',system-ui,sans-serif;
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{
+  margin:0;
+  font-family:var(--font-ui);
+  color:var(--ink);
+  background:
+    radial-gradient(120% 90% at 50% -10%, rgba(30,120,90,.18), transparent 60%),
+    radial-gradient(140% 120% at 50% 120%, rgba(0,0,0,.6), transparent 50%),
+    var(--bg);
+  -webkit-font-smoothing:antialiased;
+  overflow-x:hidden;
+}
+/* faint felt grain overlay */
+body::before{
+  content:"";position:fixed;inset:0;pointer-events:none;z-index:0;opacity:.5;
+  background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='140' height='140'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix type='saturate' values='0'/></filter><rect width='100%25' height='100%25' filter='url(%23n)' opacity='0.05'/></svg>");
+  mix-blend-mode:overlay;
+}
+button{font-family:inherit;cursor:pointer;color:inherit;border:none;background:none}
+h1,h2,h3{margin:0;font-family:var(--font-display);font-weight:700;letter-spacing:.04em}
+::selection{background:rgba(216,180,74,.3)}
+
+/* ---------- shared bits ---------- */
+.brandmark{font-family:var(--font-display);font-weight:900;letter-spacing:.14em;
+  background:linear-gradient(180deg,#fbe6a8,var(--gold) 55%,#a9832b);
+  -webkit-background-clip:text;background-clip:text;color:transparent;}
+.cjk{font-family:var(--font-display);}
+.pill{display:inline-flex;align-items:center;gap:.4em;padding:.28em .7em;border-radius:999px;
+  font-family:var(--font-cond);font-weight:600;font-size:.72rem;letter-spacing:.08em;text-transform:uppercase;
+  border:1px solid var(--line-soft);color:var(--muted);white-space:nowrap}
+.coin::before{content:"◆";color:var(--gold);font-size:.82em;margin-right:.28em;opacity:.85}
+
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:.5em;
+  padding:.62em 1.05em;border-radius:11px;font-family:var(--font-cond);font-weight:600;
+  letter-spacing:.06em;text-transform:uppercase;font-size:.82rem;
+  border:1px solid var(--line);color:var(--cream);background:linear-gradient(180deg,rgba(255,255,255,.05),rgba(0,0,0,.18));
+  transition:transform .12s ease,border-color .2s,background .2s,box-shadow .2s;user-select:none}
+.btn:hover{border-color:var(--gold);background:linear-gradient(180deg,rgba(216,180,74,.14),rgba(0,0,0,.2));transform:translateY(-1px)}
+.btn:active{transform:translateY(0)}
+.btn:disabled{opacity:.4;cursor:not-allowed;transform:none}
+.btn.gold{background:linear-gradient(180deg,#f6e199,var(--gold) 60%,#a9832b);color:#1a1206;border-color:#f2d478;
+  box-shadow:0 8px 22px rgba(184,140,40,.35),inset 0 1px 0 rgba(255,255,255,.5);font-weight:700}
+.btn.gold:hover{filter:brightness(1.06)}
+.btn.green{background:linear-gradient(180deg,#54e6a0,#1f9d68);color:#062015;border-color:#63e6a6;
+  box-shadow:0 8px 22px rgba(31,157,104,.35),inset 0 1px 0 rgba(255,255,255,.4);font-weight:700}
+.btn.ghost{background:transparent}
+.btn.sm{padding:.42em .7em;font-size:.72rem;border-radius:9px}
+
+/* ============================================================= *
+ *  SETUP SCREEN
+ * ============================================================= */
+#setup{position:relative;z-index:1;min-height:100vh;display:grid;place-items:center;padding:40px 18px}
+.setup-card{width:min(760px,100%);background:linear-gradient(180deg,var(--panel-2),var(--panel));
+  border:1px solid var(--line);border-radius:22px;box-shadow:var(--shadow);overflow:hidden}
+.setup-head{position:relative;padding:38px 34px 26px;text-align:center;
+  background:radial-gradient(120% 130% at 50% -30%, rgba(24,110,82,.4), transparent 60%);
+  border-bottom:1px solid var(--line-soft)}
+.setup-head .dice-row{display:flex;gap:10px;justify-content:center;margin-bottom:18px}
+.setup-head h1{font-size:clamp(2.2rem,6vw,3.4rem);line-height:1}
+.setup-head .sub{margin-top:12px;color:var(--muted);font-family:var(--font-cond);letter-spacing:.28em;
+  text-transform:uppercase;font-size:.78rem}
+.setup-body{padding:26px 34px 34px}
+.field-row{display:flex;gap:20px;flex-wrap:wrap;margin-bottom:22px}
+.field{flex:1 1 220px}
+.field label{display:block;font-family:var(--font-cond);text-transform:uppercase;letter-spacing:.14em;
+  font-size:.72rem;color:var(--muted);margin-bottom:8px}
+.stepper{display:flex;align-items:stretch;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:rgba(0,0,0,.25)}
+.stepper button{width:52px;font-size:1.3rem;color:var(--gold);background:rgba(216,180,74,.06)}
+.stepper button:hover{background:rgba(216,180,74,.16)}
+.stepper input{flex:1;text-align:center;border:none;background:transparent;color:var(--ink);
+  font-family:var(--font-cond);font-weight:600;font-size:1.35rem;min-width:0}
+input{outline:none}
+.txt{width:100%;padding:.7em .8em;border:1px solid var(--line);border-radius:12px;background:rgba(0,0,0,.25);
+  color:var(--ink);font-family:var(--font-cond);font-weight:600;font-size:1.05rem}
+.txt:focus{border-color:var(--gold)}
+.names-title{display:flex;justify-content:space-between;align-items:center;margin:6px 0 12px}
+.names-title span{font-family:var(--font-cond);text-transform:uppercase;letter-spacing:.14em;font-size:.72rem;color:var(--muted)}
+.names-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px;max-height:260px;
+  overflow:auto;padding:4px 4px 4px 0}
+.name-input{display:flex;align-items:center;gap:8px;background:rgba(0,0,0,.22);border:1px solid var(--line-soft);
+  border-radius:10px;padding:6px 10px}
+.name-input .dot{flex:none}
+.name-input input{flex:1;border:none;background:transparent;color:var(--ink);font-family:var(--font-cond);
+  font-weight:600;font-size:.95rem;min-width:0}
+.setup-actions{display:flex;gap:12px;margin-top:26px;flex-wrap:wrap}
+.setup-actions .btn{flex:1;padding:.9em}
+.dot{width:11px;height:11px;border-radius:50%;background:var(--c,#ccc);box-shadow:0 0 0 2px rgba(0,0,0,.35),0 0 8px var(--c,#ccc)}
+
+/* ============================================================= *
+ *  TABLE SCREEN
+ * ============================================================= */
+#table{display:none;position:relative;z-index:1;min-height:100vh;flex-direction:column}
+#table.on{display:flex}
+
+/* --- sticky control deck --- */
+.deck{position:sticky;top:0;z-index:30;backdrop-filter:blur(10px);
+  background:linear-gradient(180deg,rgba(8,14,11,.96),rgba(8,14,11,.86));
+  border-bottom:1px solid var(--line)}
+.deck-top{display:flex;align-items:center;gap:16px;padding:12px 20px;flex-wrap:wrap}
+.deck-top .brand{display:flex;align-items:baseline;gap:12px}
+.deck-top .brand .name{font-size:1.5rem;letter-spacing:.16em}
+.deck-top .brand .cjk{font-size:1.15rem;color:var(--gold);opacity:.85}
+.deck-top .spacer{flex:1}
+.round-chip{font-family:var(--font-cond);font-weight:600;letter-spacing:.1em;text-transform:uppercase;
+  font-size:.8rem;color:var(--muted)}
+.round-chip b{color:var(--cream);font-size:1.05rem;margin:0 .1em}
+.phase{font-family:var(--font-cond);font-weight:700;text-transform:uppercase;letter-spacing:.14em;font-size:.74rem;
+  padding:.36em .8em;border-radius:999px;border:1px solid var(--line)}
+.phase.betting{color:var(--win);border-color:rgba(78,226,154,.4);background:rgba(78,226,154,.08)}
+.phase.rolling{color:var(--gold-lt);border-color:var(--line);background:rgba(216,180,74,.08)}
+.phase.result{color:var(--red-lt);border-color:rgba(232,90,76,.4);background:rgba(232,90,76,.08)}
+
+.deck-mid{display:flex;align-items:stretch;gap:18px;padding:4px 20px 14px;flex-wrap:wrap}
+.deck-col{display:flex;flex-direction:column;gap:8px}
+.deck-col .lbl{font-family:var(--font-cond);text-transform:uppercase;letter-spacing:.16em;font-size:.66rem;color:var(--muted-2)}
+.betting-as{display:flex;align-items:center;gap:9px;padding:.5em .8em;border:1px solid var(--line);border-radius:12px;
+  background:rgba(0,0,0,.28);min-width:190px}
+.betting-as .who{font-family:var(--font-cond);font-weight:700;font-size:1.05rem;letter-spacing:.02em}
+.betting-as .bal{margin-left:auto;font-family:var(--font-cond);font-weight:600;color:var(--gold-lt);font-size:.95rem}
+
+.stakes{display:flex;gap:7px;flex-wrap:wrap;align-items:center}
+.stake-btn{min-width:52px;padding:.5em .55em;border-radius:10px;border:1px solid var(--line);
+  font-family:var(--font-cond);font-weight:700;font-size:.95rem;color:var(--cream);background:rgba(0,0,0,.25);
+  transition:.15s}
+.stake-btn:hover{border-color:var(--gold)}
+.stake-btn.on{background:linear-gradient(180deg,#f6e199,var(--gold) 60%,#a9832b);color:#1a1206;border-color:#f2d478;
+  box-shadow:0 4px 14px rgba(184,140,40,.4)}
+.stake-custom{width:96px}
+.bet-actions{display:flex;gap:7px;flex-wrap:wrap}
+
+.deck-col.tray{margin-left:auto}
+.dice-tray{display:flex;align-items:center;gap:14px}
+.dice-set{display:flex;gap:10px}
+.dice-set.shake{animation:shake .5s ease}
+@keyframes shake{0%,100%{transform:translateX(0)}20%{transform:translate(-3px,2px) rotate(-2deg)}
+  40%{transform:translate(3px,-2px) rotate(2deg)}60%{transform:translate(-2px,1px) rotate(-1deg)}80%{transform:translate(2px,-1px) rotate(1deg)}}
+.total-read{font-family:var(--font-display);font-weight:900;font-size:2.1rem;min-width:2ch;text-align:center;line-height:1;
+  color:var(--gold-lt);text-shadow:0 2px 10px rgba(216,180,74,.4)}
+.total-read small{display:block;font-family:var(--font-cond);font-weight:600;font-size:.6rem;letter-spacing:.2em;
+  color:var(--muted-2);text-transform:uppercase;text-shadow:none;margin-top:2px}
+
+/* --- main split --- */
+.split{display:grid;grid-template-columns:1fr minmax(300px,340px);gap:0;flex:1;min-height:0}
+.board-wrap{padding:20px 20px 60px;overflow:auto}
+.result-banner{display:none;align-items:center;gap:14px;flex-wrap:wrap;margin:0 0 18px;padding:12px 16px;border-radius:14px;
+  border:1px solid var(--line);background:linear-gradient(180deg,rgba(216,180,74,.1),rgba(0,0,0,.2))}
+.result-banner.show{display:flex}
+.result-banner .rb-dice{display:flex;gap:8px}
+.result-banner .rb-eq{font-family:var(--font-display);font-weight:900;font-size:1.4rem;color:var(--gold-lt)}
+.result-banner .rb-tags{display:flex;gap:7px;flex-wrap:wrap}
+.rtag{font-family:var(--font-cond);font-weight:700;text-transform:uppercase;letter-spacing:.08em;font-size:.74rem;
+  padding:.34em .7em;border-radius:999px;border:1px solid var(--win);color:var(--win);background:rgba(78,226,154,.1)}
+.rtag.warn{border-color:var(--red-lt);color:var(--red-lt);background:rgba(232,90,76,.1)}
+.result-banner .spacer{flex:1}
+
+/* --- board groups --- */
+.group{margin-bottom:22px}
+.group-head{display:flex;align-items:center;gap:14px;margin:0 2px 12px}
+.group-head h3{font-size:.98rem;letter-spacing:.2em;text-transform:uppercase;color:var(--cream);white-space:nowrap}
+.group-head .rule{flex:1;height:1px;background:linear-gradient(90deg,var(--line),transparent)}
+.group-head .hint{font-family:var(--font-cond);font-size:.72rem;letter-spacing:.06em;color:var(--muted-2);text-transform:uppercase}
+.grid{display:grid;gap:9px}
+.g-even{grid-template-columns:repeat(4,1fr)}
+.g-total{grid-template-columns:repeat(7,1fr)}
+.g-single{grid-template-columns:repeat(6,1fr)}
+.g-combo{grid-template-columns:repeat(auto-fill,minmax(96px,1fr))}
+.g-double{grid-template-columns:repeat(6,1fr)}
+.g-triple{grid-template-columns:repeat(7,1fr)}
+
+/* --- a bet cell --- */
+.cell{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;
+  min-height:82px;padding:12px 8px;border-radius:13px;text-align:center;user-select:none;overflow:hidden;
+  border:1px solid var(--line-soft);
+  background:
+    radial-gradient(120% 140% at 50% -20%, rgba(255,255,255,.05), transparent 55%),
+    linear-gradient(180deg,var(--felt-1),var(--felt-2));
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.06),inset 0 -14px 26px rgba(0,0,0,.28),0 3px 8px rgba(0,0,0,.3);
+  transition:transform .12s ease,border-color .18s,box-shadow .18s,filter .18s}
+.cell:hover{border-color:var(--gold);transform:translateY(-2px);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 8px 20px rgba(0,0,0,.45),0 0 0 1px rgba(216,180,74,.15)}
+.cell:active{transform:translateY(0)}
+.cell.big-cell{min-height:104px}
+.cell .c-name{font-family:var(--font-display);font-weight:700;letter-spacing:.06em;font-size:1.02rem;color:var(--cream);line-height:1}
+.cell.big-cell .c-name{font-size:1.5rem}
+.cell .c-sub{font-family:var(--font-cond);font-size:.72rem;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.cell .c-pay{font-family:var(--font-cond);font-weight:700;font-size:.74rem;letter-spacing:.05em;color:var(--gold-lt);
+  padding:.16em .5em;border:1px solid var(--line-soft);border-radius:999px;background:rgba(0,0,0,.25)}
+.cell .c-dice{display:flex;gap:4px;margin:2px 0}
+.cell.flash{animation:flash .4s ease}
+@keyframes flash{0%,100%{box-shadow:inset 0 0 0 1px var(--red)}50%{box-shadow:inset 0 0 0 3px var(--red),0 0 18px rgba(207,59,47,.6)}}
+
+/* active player's stake badge */
+.stake-badge{position:absolute;top:7px;right:7px;font-family:var(--font-cond);font-weight:700;font-size:.82rem;
+  color:#1a1206;background:linear-gradient(180deg,#f6e199,var(--gold) 65%,#b78e2f);border:1px solid #f2d478;
+  padding:.12em .5em;border-radius:999px;box-shadow:0 3px 8px rgba(0,0,0,.4),inset 0 1px 0 rgba(255,255,255,.5);
+  min-width:22px;text-align:center}
+.table-total{position:absolute;bottom:6px;right:8px;font-family:var(--font-cond);font-weight:600;font-size:.66rem;
+  color:var(--muted);opacity:.85}
+.table-total::before{content:"Σ ";color:var(--muted-2)}
+
+/* result highlighting */
+.result-mode .cell{filter:saturate(.55) brightness(.72)}
+.result-mode .cell.win{filter:none;border-color:var(--win);
+  box-shadow:0 0 0 1px var(--win),0 0 24px var(--win-glow),inset 0 1px 0 rgba(255,255,255,.1);
+  animation:winpulse 1.4s ease infinite}
+@keyframes winpulse{0%,100%{box-shadow:0 0 0 1px var(--win),0 0 18px var(--win-glow)}50%{box-shadow:0 0 0 1px var(--win),0 0 30px var(--win-glow)}}
+.result-mode .cell.lostbet{filter:saturate(.4) brightness(.55)}
+.result-mode .cell.lostbet .stake-badge{background:#5a5a5a;border-color:#777;color:#111;filter:grayscale(1)}
+
+/* ============================================================= *
+ *  DICE (pip renderer)
+ * ============================================================= */
+.die{display:inline-grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);
+  width:26px;height:26px;padding:3px;border-radius:6px;
+  background:linear-gradient(150deg,#fdfaf0,#e9e0c8);box-shadow:inset 0 2px 3px rgba(255,255,255,.9),
+  inset 0 -3px 5px rgba(0,0,0,.22),0 2px 5px rgba(0,0,0,.4)}
+.die .pip{border-radius:50%;background:transparent;place-self:center;width:70%;height:70%}
+.die .pip.on{background:#20160c;box-shadow:inset 0 1px 1px rgba(0,0,0,.5)}
+.die.red .pip.on{background:var(--red)}
+.die.lg{width:56px;height:56px;padding:7px;border-radius:11px}
+.die.xl{width:66px;height:66px;padding:8px;border-radius:12px}
+.die.mini{width:20px;height:20px;padding:2px;border-radius:5px}
+.die.q{align-items:center;justify-content:center;font-family:var(--font-display);font-weight:900;color:#20160c;
+  display:flex;font-size:1.6rem}
+
+/* ============================================================= *
+ *  SIDEBAR — players
+ * ============================================================= */
+.side{border-left:1px solid var(--line);background:linear-gradient(180deg,rgba(11,23,18,.6),rgba(7,11,9,.7));
+  display:flex;flex-direction:column;min-height:0}
+.side-head{display:flex;align-items:center;gap:10px;padding:14px 16px;border-bottom:1px solid var(--line-soft)}
+.side-head h3{font-size:.92rem;letter-spacing:.18em;text-transform:uppercase}
+.side-head .count{font-family:var(--font-cond);color:var(--muted);font-size:.78rem}
+.side-head .spacer{flex:1}
+.house-card{position:relative;margin:11px 11px 5px;padding:12px 14px 11px;border-radius:13px;overflow:hidden;
+  border:1px solid var(--line);background:linear-gradient(180deg,rgba(216,180,74,.10),rgba(0,0,0,.28))}
+.house-card::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--gold-dk)}
+.house-card .hc-top{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:5px}
+.house-card .hc-label{font-family:var(--font-cond);text-transform:uppercase;letter-spacing:.16em;font-size:.68rem;color:var(--muted)}
+.house-card .hc-round{font-family:var(--font-cond);font-size:.7rem;color:var(--muted-2);white-space:nowrap}
+.house-card .hc-pl{font-family:var(--font-display);font-weight:900;font-size:1.75rem;line-height:1;color:var(--gold-lt)}
+.house-card .hc-pl.coin::before{font-size:.62em;vertical-align:.12em}
+.house-card .hc-cap{font-family:var(--font-cond);text-transform:uppercase;letter-spacing:.13em;font-size:.66rem;color:var(--muted-2);margin-top:4px}
+.house-card.up{border-color:rgba(78,226,154,.45)}
+.house-card.up::before{background:var(--win)}
+.house-card.up .hc-pl{color:var(--win)}
+.house-card.down{border-color:rgba(232,90,76,.45)}
+.house-card.down::before{background:var(--red-lt)}
+.house-card.down .hc-pl{color:var(--red-lt)}
+.plist{flex:1;overflow:auto;padding:8px}
+.prow{width:100%;display:grid;grid-template-columns:16px 1fr auto;align-items:center;column-gap:9px;row-gap:2px;
+  padding:9px 11px;margin-bottom:6px;border-radius:11px;text-align:left;border:1px solid transparent;
+  background:rgba(255,255,255,.02);transition:.14s}
+.prow:hover{background:rgba(216,180,74,.06);border-color:var(--line-soft)}
+.prow.active{border-color:var(--gold);background:linear-gradient(180deg,rgba(216,180,74,.14),rgba(216,180,74,.04));
+  box-shadow:0 0 0 1px rgba(216,180,74,.2),0 6px 16px rgba(0,0,0,.3)}
+.prow .dot{grid-row:span 2}
+.prow .pname{font-family:var(--font-cond);font-weight:600;font-size:1rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.prow .pbal{grid-column:3;font-family:var(--font-cond);font-weight:700;font-size:1rem;color:var(--gold-lt);text-align:right}
+.prow .pmeta{grid-column:2;display:flex;gap:10px;font-family:var(--font-cond);font-size:.76rem;color:var(--muted)}
+.prow .pmeta .staked{color:var(--muted)}
+.prow .pnet{grid-column:3;text-align:right;font-family:var(--font-cond);font-weight:700;font-size:.82rem}
+.pnet.win{color:var(--win)} .pnet.lose{color:var(--red-lt)} .pnet.zero{color:var(--muted-2)}
+.prow.broke{opacity:.5}
+.prow.broke .pbal{color:var(--red-lt)}
+.side-foot{padding:10px 14px;border-top:1px solid var(--line-soft);display:flex;gap:8px}
+.side-foot .btn{flex:1}
+
+/* ============================================================= *
+ *  MODAL
+ * ============================================================= */
+.modal-back{position:fixed;inset:0;z-index:80;background:rgba(3,6,4,.72);backdrop-filter:blur(4px);
+  display:none;place-items:center;padding:20px}
+.modal-back.on{display:grid}
+.modal{width:min(560px,100%);max-height:86vh;overflow:auto;background:linear-gradient(180deg,var(--panel-2),var(--panel));
+  border:1px solid var(--line);border-radius:18px;box-shadow:var(--shadow)}
+.modal-head{display:flex;align-items:center;gap:12px;padding:18px 22px;border-bottom:1px solid var(--line-soft)}
+.modal-head h2{font-size:1.25rem;letter-spacing:.1em}
+.modal-head .x{margin-left:auto;font-size:1.4rem;color:var(--muted);width:34px;height:34px;border-radius:9px}
+.modal-head .x:hover{color:var(--ink);background:rgba(255,255,255,.06)}
+.modal-body{padding:20px 22px}
+.pay-table{width:100%;border-collapse:collapse;font-family:var(--font-cond)}
+.pay-table th,.pay-table td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line-soft);font-size:.92rem}
+.pay-table th{color:var(--muted);text-transform:uppercase;letter-spacing:.1em;font-size:.72rem;font-weight:600}
+.pay-table td:last-child{text-align:right;color:var(--gold-lt);font-weight:700;white-space:nowrap}
+.pay-table .grp td{color:var(--cream);font-weight:700;letter-spacing:.06em;background:rgba(216,180,74,.05);text-transform:uppercase;font-size:.78rem}
+.hist-row{display:flex;align-items:center;gap:12px;padding:10px 4px;border-bottom:1px solid var(--line-soft)}
+.hist-row .r{font-family:var(--font-cond);color:var(--muted-2);font-size:.78rem;width:34px}
+.hist-row .d{display:flex;gap:5px}
+.hist-row .s{font-family:var(--font-display);font-weight:900;color:var(--gold-lt);font-size:1.05rem;width:30px;text-align:center}
+.hist-row .t{display:flex;gap:6px;flex-wrap:wrap}
+.hist-row .t .rtag{font-size:.66rem;padding:.2em .55em}
+.mfield{margin-bottom:16px}
+.mfield label{display:block;font-family:var(--font-cond);text-transform:uppercase;letter-spacing:.12em;font-size:.72rem;color:var(--muted);margin-bottom:7px}
+.modal-actions{display:flex;gap:10px;margin-top:22px}
+.modal-actions .btn{flex:1}
+.empty{color:var(--muted);text-align:center;padding:30px;font-family:var(--font-cond)}
+
+/* toast */
+#toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%) translateY(20px);z-index:120;
+  background:linear-gradient(180deg,#1a2a22,#0d1712);border:1px solid var(--gold);color:var(--cream);
+  font-family:var(--font-cond);font-weight:600;padding:.7em 1.2em;border-radius:12px;box-shadow:var(--shadow);
+  opacity:0;pointer-events:none;transition:.25s;max-width:80vw}
+#toast.on{opacity:1;transform:translateX(-50%) translateY(0)}
+
+/* responsive */
+@media (max-width:980px){
+  .split{grid-template-columns:1fr}
+  .side{border-left:none;border-top:1px solid var(--line);max-height:none}
+  .plist{max-height:340px}
+  .deck-col.tray{margin-left:0;width:100%}
+  .g-even{grid-template-columns:repeat(2,1fr)}
+  .g-total{grid-template-columns:repeat(5,1fr)}
+  .g-single,.g-double,.g-triple{grid-template-columns:repeat(4,1fr)}
+}
+@media (max-width:520px){
+  .g-total,.g-single,.g-double,.g-triple{grid-template-columns:repeat(3,1fr)}
+}
+</style>
+
+<!-- ============================================================ -->
+<!--  SETUP                                                       -->
+<!-- ============================================================ -->
+<section id="setup">
+  <div class="setup-card">
+    <div class="setup-head">
+      <div class="dice-row" id="setupDice"></div>
+      <h1><span class="brandmark">SIC BO</span> &nbsp;<span class="cjk" style="color:var(--gold)">骰寶</span></h1>
+      <div class="sub">The Precious Dice · Up to 20 Players · Digital Table</div>
+    </div>
+    <div class="setup-body">
+      <div class="field-row">
+        <div class="field">
+          <label>Players at the table</label>
+          <div class="stepper">
+            <button type="button" id="pMinus">−</button>
+            <input id="pCount" type="number" min="2" max="20" value="6" inputmode="numeric">
+            <button type="button" id="pPlus">+</button>
+          </div>
+        </div>
+        <div class="field">
+          <label>Starting balance (each)</label>
+          <input id="startBal" class="txt" type="number" min="1" value="1000" inputmode="numeric">
+        </div>
+      </div>
+      <div class="names-title">
+        <span>Player names</span>
+        <span id="nameHint">tap to rename</span>
+      </div>
+      <div class="names-grid" id="namesGrid"></div>
+      <div class="setup-actions">
+        <button class="btn ghost" id="randomizeNames">Fun names</button>
+        <button class="btn gold" id="startBtn">Open the table →</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================ -->
+<!--  TABLE                                                       -->
+<!-- ============================================================ -->
+<section id="table">
+  <div class="deck">
+    <div class="deck-top">
+      <div class="brand">
+        <span class="brandmark name">SIC BO</span>
+        <span class="cjk">骰寶</span>
+      </div>
+      <span class="round-chip">Round <b id="roundNum">1</b></span>
+      <span class="phase betting" id="phaseChip">Place your bets</span>
+      <div class="spacer"></div>
+      <button class="btn ghost sm" id="payoutsBtn">Payouts</button>
+      <button class="btn ghost sm" id="historyBtn">History</button>
+      <button class="btn ghost sm" id="newGameBtn">New game</button>
+    </div>
+    <div class="deck-mid">
+      <div class="deck-col">
+        <span class="lbl">Betting as</span>
+        <div class="betting-as">
+          <span class="dot" id="asDot"></span>
+          <span class="who" id="asName">—</span>
+          <span class="bal coin" id="asBal">0</span>
+        </div>
+      </div>
+      <div class="deck-col">
+        <span class="lbl">Stake amount</span>
+        <div class="stakes" id="stakes">
+          <input class="txt stake-custom" id="stakeCustom" type="number" min="1" placeholder="Custom" inputmode="numeric">
+        </div>
+      </div>
+      <div class="deck-col">
+        <span class="lbl">This player</span>
+        <div class="bet-actions">
+          <button class="btn sm" id="undoBtn">Undo</button>
+          <button class="btn sm" id="clearMineBtn">Clear mine</button>
+          <button class="btn sm" id="repeatBtn">Repeat</button>
+          <button class="btn sm ghost" id="clearAllBtn">Clear all</button>
+        </div>
+      </div>
+      <div class="deck-col tray">
+        <span class="lbl">The dice</span>
+        <div class="dice-tray">
+          <div class="dice-set" id="diceSet"></div>
+          <div class="total-read" id="totalRead">–<small>Total</small></div>
+          <button class="btn gold" id="rollBtn" style="padding:.8em 1.4em;font-size:1rem">Roll dice</button>
+          <button class="btn green" id="nextBtn" style="display:none;padding:.8em 1.4em;font-size:1rem">Next round</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="split">
+    <div class="board-wrap" id="boardWrap">
+      <div class="result-banner" id="resultBanner">
+        <div class="rb-dice" id="rbDice"></div>
+        <div class="rb-eq" id="rbEq"></div>
+        <div class="rb-tags" id="rbTags"></div>
+        <div class="spacer"></div>
+        <button class="btn green" id="nextBtn2">Next round →</button>
+      </div>
+      <div id="board"></div>
+    </div>
+
+    <aside class="side">
+      <div class="side-head">
+        <h3>Players</h3>
+        <span class="count" id="sideCount"></span>
+        <div class="spacer"></div>
+        <button class="btn sm ghost" id="addPlayerBtn">＋ Add</button>
+      </div>
+      <div class="house-card flat" id="houseCard">
+        <div class="hc-top">
+          <span class="hc-label">House · Dealer</span>
+          <span class="hc-round" id="houseRound"></span>
+        </div>
+        <div class="hc-pl coin" id="housePL">0</div>
+        <div class="hc-cap" id="houseCap">break even</div>
+      </div>
+      <div class="plist" id="plist"></div>
+      <div class="side-foot">
+        <span class="pill" style="flex:1;justify-content:center">Table pot <b class="coin" id="potTotal" style="margin-left:.4em;color:var(--gold-lt)">0</b></span>
+      </div>
+    </aside>
+  </div>
+</section>
+
+<!-- modal + toast -->
+<div class="modal-back" id="modalBack">
+  <div class="modal">
+    <div class="modal-head">
+      <h2 id="modalTitle">Title</h2>
+      <button class="x" id="modalClose">✕</button>
+    </div>
+    <div class="modal-body" id="modalBody"></div>
+  </div>
+</div>
+<div id="toast"></div>
+
+<script>
+"use strict";
+/* =============================================================
+ *  Constants — payout table (to-1) and dice pips
+ * ============================================================= */
+const PAY = {
+  small:1, big:1, odd:1, even:1,
+  combo:6, double:10, anyTriple:30, specificTriple:180,
+  totals:{4:60,5:30,6:18,7:12,8:8,9:6,10:6,11:6,12:6,13:8,14:12,15:18,16:30,17:60}
+};
+const PIPS = {1:[4],2:[0,8],3:[0,4,8],4:[0,2,6,8],5:[0,2,4,6,8],6:[0,2,3,5,6,8]};
+const PALETTE = Array.from({length:20},(_,i)=>`hsl(${(i*137.5)%360} 68% 60%)`);
+const FUN_NAMES = ["Jade","Phoenix","Lotus","Tiger","Dragon","Orchid","Koi","Bamboo","Pearl","Crane",
+  "Ember","Willow","Onyx","Ivory","Ruby","Sable","Fox","Comet","Saffron","Indigo"];
+
+/* =============================================================
+ *  Bet registry — every area with its win test + payout
+ * ============================================================= */
+const BETS = {};
+function reg(id,def){ BETS[id]=Object.assign({id},def); }
+
+// even-money (lose on any triple)
+reg("small",{group:"even",name:"SMALL",sub:"4 – 10",pay:1,big:true,test:c=>!c.trip&&c.sum>=4&&c.sum<=10});
+reg("big",  {group:"even",name:"BIG",  sub:"11 – 17",pay:1,big:true,test:c=>!c.trip&&c.sum>=11&&c.sum<=17});
+reg("odd",  {group:"even",name:"ODD",  sub:"Total odd",pay:1,big:true,test:c=>!c.trip&&c.sum%2===1});
+reg("even", {group:"even",name:"EVEN", sub:"Total even",pay:1,big:true,test:c=>!c.trip&&c.sum%2===0});
+
+// three-dice totals 4..17
+for(let t=4;t<=17;t++){
+  reg("total-"+t,{group:"total",name:String(t),sub:"Total",pay:PAY.totals[t],test:c=>c.sum===t});
+}
+// single dice 1..6 (pays per matching die)
+for(let n=1;n<=6;n++){
+  reg("single-"+n,{group:"single",face:n,sub:"1× · 2× · 3×",pay:1,
+    test:c=>c.cnt[n]>=1, mult:c=>c.cnt[n]});
+}
+// two-dice combinations (15)
+for(let a=1;a<=6;a++) for(let b=a+1;b<=6;b++){
+  reg("combo-"+a+b,{group:"combo",faces:[a,b],pay:PAY.combo,
+    test:c=>c.cnt[a]>=1&&c.cnt[b]>=1});
+}
+// specific doubles 1..6 (wins on double OR triple of that face)
+for(let n=1;n<=6;n++){
+  reg("double-"+n,{group:"double",faces:[n,n],pay:PAY.double,test:c=>c.cnt[n]>=2});
+}
+// specific triples 1..6 + any triple
+for(let n=1;n<=6;n++){
+  reg("triple-"+n,{group:"triple",faces:[n,n,n],pay:PAY.specificTriple,test:c=>c.cnt[n]===3});
+}
+reg("any-triple",{group:"triple",name:"ANY",sub:"Any triple",pay:PAY.anyTriple,test:c=>c.trip});
+
+/* =============================================================
+ *  State
+ * ============================================================= */
+const state = {
+  players:[],          // {id,name,color,balance,bets:{},actions:[],lastNet:null,lastRoundBets:{}}
+  activeId:null,
+  round:1,
+  phase:"betting",     // betting | rolling | result
+  stake:25,
+  dice:[1,1,1],
+  winning:new Set(),
+  history:[],
+  dealer:0,          // cumulative house profit (+) / loss (−) since this game began
+  dealerLast:0,      // the last resolved round's house result
+};
+const STAKE_PRESETS=[10,25,50,100,250];
+let pidSeq=0;
+
+/* =============================================================
+ *  Helpers
+ * ============================================================= */
+const $=s=>document.querySelector(s);
+const el=(t,c)=>{const e=document.createElement(t);if(c)e.className=c;return e;};
+const fmt=n=>Math.round(n).toLocaleString("en-US");
+const objSum=o=>Object.values(o).reduce((a,b)=>a+b,0);
+const active=()=>state.players.find(p=>p.id===state.activeId);
+function context(dice){
+  const cnt=[0,0,0,0,0,0,0];
+  dice.forEach(d=>cnt[d]++);
+  const sum=dice[0]+dice[1]+dice[2];
+  const trip=cnt.includes(3);
+  return {dice,cnt,sum,trip};
+}
+function dieHTML(v,cls){
+  let pips="";
+  for(let i=0;i<9;i++) pips+=`<i class="pip ${PIPS[v].includes(i)?"on":""}"></i>`;
+  const red=(v===1||v===4)?"red":"";
+  return `<span class="die ${cls||""} ${red}">${pips}</span>`;
+}
+let toastTimer;
+function toast(msg){
+  const t=$("#toast"); t.textContent=msg; t.classList.add("on");
+  clearTimeout(toastTimer); toastTimer=setTimeout(()=>t.classList.remove("on"),1900);
+}
+
+/* =============================================================
+ *  SETUP screen
+ * ============================================================= */
+function renderSetupDice(){
+  const box=$("#setupDice"); box.innerHTML="";
+  [4,2,6].forEach(v=>box.insertAdjacentHTML("beforeend",dieHTML(v,"lg")));
+}
+function buildNameInputs(){
+  const n=clampCount(+$("#pCount").value);
+  const grid=$("#namesGrid");
+  const existing=[...grid.querySelectorAll("input")].map(i=>i.value);
+  grid.innerHTML="";
+  for(let i=0;i<n;i++){
+    const wrap=el("div","name-input");
+    wrap.innerHTML=`<span class="dot" style="--c:${PALETTE[i]}"></span>`;
+    const inp=el("input"); inp.type="text"; inp.maxLength=16;
+    inp.value=existing[i]||("Player "+(i+1));
+    wrap.appendChild(inp); grid.appendChild(wrap);
+  }
+}
+function clampCount(v){ v=Math.floor(v||0); return Math.max(2,Math.min(20,v)); }
+
+/* =============================================================
+ *  Start / build the table
+ * ============================================================= */
+function startGame(){
+  const bal=Math.max(1,Math.floor(+$("#startBal").value||1000));
+  const names=[...$("#namesGrid").querySelectorAll("input")].map((i,idx)=>i.value.trim()||("Player "+(idx+1)));
+  state.players=names.map((nm,i)=>makePlayer(nm,bal,i));
+  state.activeId=state.players[0].id;
+  state.round=1; state.phase="betting"; state.dice=[1,1,1]; state.winning=new Set(); state.history=[];
+  state.dealer=0; state.dealerLast=0;
+  $("#setup").style.display="none";
+  $("#table").classList.add("on");
+  buildStakeButtons();
+  buildBoard();
+  renderAll();
+}
+function makePlayer(name,balance,i){
+  return {id:++pidSeq,name,color:PALETTE[i%PALETTE.length],balance,bets:{},actions:[],lastNet:null,lastRoundBets:{}};
+}
+
+/* =============================================================
+ *  Board build (once)
+ * ============================================================= */
+function cellInner(def){
+  let visual;
+  if(def.face){ visual=`<div class="c-dice">${dieHTML(def.face,"")}</div>`; }
+  else if(def.faces){ visual=`<div class="c-dice">${def.faces.map(f=>dieHTML(f,"mini")).join("")}</div>`; }
+  else if(def.name){ visual=`<div class="c-name">${def.name}</div>`; }
+  else { visual=""; }
+  const payTxt = def.group==="single" ? "1 · 2 · 3 ×"
+    : def.group==="even" ? "1 : 1"
+    : (def.pay+"×");
+  const sub = def.sub ? `<div class="c-sub">${def.sub}</div>` : "";
+  return `${visual}${sub}<div class="c-pay">${payTxt}</div>
+    <span class="stake-badge" hidden></span><span class="table-total" hidden></span>`;
+}
+function makeCell(def,big){
+  const b=el("button","cell"+(big?" big-cell":""));
+  b.dataset.bet=def.id;
+  b.innerHTML=cellInner(def);
+  return b;
+}
+function groupBlock(title,hint,gridClass,ids,big){
+  const g=el("div","group");
+  g.innerHTML=`<div class="group-head"><h3>${title}</h3><div class="rule"></div><span class="hint">${hint}</span></div>`;
+  const grid=el("div","grid "+gridClass);
+  ids.forEach(id=>grid.appendChild(makeCell(BETS[id],big)));
+  g.appendChild(grid);
+  return g;
+}
+function buildBoard(){
+  const board=$("#board"); board.innerHTML="";
+  board.appendChild(groupBlock("Even Money","Loses on any triple","g-even",["small","odd","even","big"],true));
+  const totals=[]; for(let t=4;t<=17;t++) totals.push("total-"+t);
+  board.appendChild(groupBlock("Three-Dice Total","Pick the exact sum","g-total",totals));
+  const singles=[]; for(let n=1;n<=6;n++) singles.push("single-"+n);
+  board.appendChild(groupBlock("Single Dice","Pays per matching die","g-single",singles));
+  const combos=[]; for(let a=1;a<=6;a++) for(let b=a+1;b<=6;b++) combos.push("combo-"+a+b);
+  board.appendChild(groupBlock("Two-Dice Combination","Both numbers appear","g-combo",combos));
+  const doubles=[]; for(let n=1;n<=6;n++) doubles.push("double-"+n);
+  board.appendChild(groupBlock("Specific Double","That pair appears","g-double",doubles));
+  const trips=[]; for(let n=1;n<=6;n++) trips.push("triple-"+n); trips.push("any-triple");
+  board.appendChild(groupBlock("Triples","Three of a kind","g-triple",trips));
+  // NOTE: board event listeners are attached ONCE in wire() — never here.
+  // (#board persists across games, so attaching per-build stacked duplicate
+  //  handlers and multiplied every stake by the number of games played.)
+}
+
+/* =============================================================
+ *  Betting actions
+ * ============================================================= */
+function addBet(id){
+  if(state.phase!=="betting"){ toast("Betting is closed — roll or start next round"); return; }
+  const p=active(); if(!p) return;
+  const st=state.stake;
+  if(!(st>0)){ toast("Choose a stake amount first"); return; }
+  if(p.balance<st){ flashCell(id); toast(p.name+" doesn't have enough balance"); return; }
+  p.balance-=st;
+  p.bets[id]=(p.bets[id]||0)+st;
+  p.actions.push({id,amt:st});
+  renderCellBadges(); renderSidebar(); renderBettingAs(); renderPot();
+}
+function clearArea(id){
+  if(state.phase!=="betting") return;
+  const p=active(); if(!p) return;
+  const amt=p.bets[id]||0; if(!amt) return;
+  delete p.bets[id]; p.balance+=amt;
+  p.actions=p.actions.filter(a=>a.id!==id);
+  renderCellBadges(); renderSidebar(); renderBettingAs(); renderPot();
+}
+function undoBet(){
+  if(state.phase!=="betting") return;
+  const p=active(); if(!p) return;
+  const a=p.actions.pop(); if(!a){ toast("Nothing to undo"); return; }
+  const cur=p.bets[a.id]||0, back=Math.min(a.amt,cur);
+  p.bets[a.id]=cur-back; if(p.bets[a.id]<=0) delete p.bets[a.id];
+  p.balance+=back;
+  renderCellBadges(); renderSidebar(); renderBettingAs(); renderPot();
+}
+function clearMine(){
+  if(state.phase!=="betting") return;
+  const p=active(); if(!p) return;
+  p.balance+=objSum(p.bets); p.bets={}; p.actions=[];
+  renderCellBadges(); renderSidebar(); renderBettingAs(); renderPot();
+}
+function clearAll(){
+  if(state.phase!=="betting") return;
+  state.players.forEach(p=>{ p.balance+=objSum(p.bets); p.bets={}; p.actions=[]; });
+  renderCellBadges(); renderSidebar(); renderBettingAs(); renderPot();
+  toast("All bets cleared");
+}
+function repeatBets(){
+  if(state.phase!=="betting") return;
+  const p=active(); if(!p) return;
+  const last=p.lastRoundBets||{};
+  if(!Object.keys(last).length){ toast("No previous bets to repeat"); return; }
+  let skipped=false;
+  for(const id in last){
+    const amt=last[id];
+    if(p.balance>=amt){ p.balance-=amt; p.bets[id]=(p.bets[id]||0)+amt; p.actions.push({id,amt}); }
+    else skipped=true;
+  }
+  renderCellBadges(); renderSidebar(); renderBettingAs(); renderPot();
+  if(skipped) toast("Some bets skipped — not enough balance");
+}
+function flashCell(id){
+  const c=document.querySelector(`.cell[data-bet="${id}"]`);
+  if(c){ c.classList.remove("flash"); void c.offsetWidth; c.classList.add("flash"); }
+}
+
+/* =============================================================
+ *  Roll + resolve
+ * ============================================================= */
+function roll(){
+  if(state.phase!=="betting") return;
+  const totalStaked=state.players.reduce((s,p)=>s+objSum(p.bets),0);
+  state.phase="rolling"; renderPhase(); renderControls();
+  const final=[rnd(),rnd(),rnd()];
+  const set=$("#diceSet"); set.classList.add("shake");
+  $("#totalRead").innerHTML=`–<small>Rolling</small>`;
+  let ticks=0;
+  const iv=setInterval(()=>{
+    setDice([rnd(),rnd(),rnd()]);
+    if(++ticks>13){
+      clearInterval(iv);
+      set.classList.remove("shake");
+      resolve(final,totalStaked);
+    }
+  },70);
+  function rnd(){ return 1+Math.floor(Math.random()*6); }
+}
+function setDice(d){
+  const set=$("#diceSet");
+  set.innerHTML=d.map(v=>dieHTML(v,"xl")).join("");
+}
+function resolve(dice,totalStaked){
+  state.dice=dice;
+  const ctx=context(dice);
+  // winning areas (independent of players)
+  state.winning=new Set();
+  for(const id in BETS){ if(BETS[id].test(ctx)) state.winning.add(id); }
+  // pay each player
+  let totalReturns=0;
+  state.players.forEach(p=>{
+    const staked=objSum(p.bets);
+    let ret=0;
+    for(const id in p.bets){
+      const def=BETS[id];
+      if(def.test(ctx)){
+        const mult=def.mult?def.mult(ctx):def.pay;
+        ret+=p.bets[id]*(mult+1);
+      }
+    }
+    totalReturns+=ret;
+    p.balance+=ret;
+    p.lastNet = staked>0 ? (ret-staked) : null;
+    p.lastRoundBets = Object.assign({},p.bets);
+  });
+  // The house is the counterparty to every bet: it keeps all stakes and pays
+  // out all winnings. So its result this round = staked − returned.
+  state.dealerLast = totalStaked - totalReturns;
+  state.dealer += state.dealerLast;
+  // history
+  state.history.unshift({round:state.round,dice,sum:ctx.sum,tags:resultTags(ctx)});
+  setDice(dice);
+  $("#totalRead").innerHTML=`${ctx.sum}<small>Total</small>`;
+  state.phase="result"; renderAll();
+}
+function resultTags(ctx){
+  const tags=[];
+  if(ctx.trip){
+    tags.push({t:"TRIPLE "+ctx.dice[0],warn:false});
+    tags.push({t:"Big / Small lose",warn:true});
+  }else{
+    tags.push({t:ctx.sum<=10?"SMALL":"BIG",warn:false});
+    tags.push({t:ctx.sum%2?"ODD":"EVEN",warn:false});
+  }
+  tags.push({t:"TOTAL "+ctx.sum,warn:false});
+  for(let n=1;n<=6;n++){ if(ctx.cnt[n]===2) tags.push({t:"DOUBLE "+n,warn:false}); }
+  return tags;
+}
+
+/* =============================================================
+ *  Next round
+ * ============================================================= */
+function nextRound(){
+  state.players.forEach(p=>{ p.bets={}; p.actions=[]; });
+  state.round++; state.phase="betting"; state.winning=new Set();
+  state.dice=[1,1,1];
+  renderAll();
+}
+
+/* =============================================================
+ *  Rendering
+ * ============================================================= */
+function renderAll(){
+  renderPhase(); renderControls(); renderBettingAs();
+  renderCellBadges(); renderResultBanner(); renderSidebar(); renderPot(); renderHouse();
+  const set=$("#diceSet");
+  if(state.phase==="betting"){ set.innerHTML=[1,1,1].map(v=>dieHTML(v,"xl")).join(""); $("#totalRead").innerHTML=`–<small>Total</small>`; }
+}
+function renderPhase(){
+  $("#roundNum").textContent=state.round;
+  const chip=$("#phaseChip");
+  chip.className="phase "+state.phase;
+  chip.textContent = state.phase==="betting"?"Place your bets"
+    : state.phase==="rolling"?"Rolling…":"Results";
+}
+function renderControls(){
+  const betting=state.phase==="betting";
+  ["undoBtn","clearMineBtn","repeatBtn","clearAllBtn"].forEach(id=>$("#"+id).disabled=!betting);
+  $("#rollBtn").disabled = state.phase!=="betting";
+  $("#rollBtn").style.display = state.phase==="result"?"none":"inline-flex";
+  $("#nextBtn").style.display = state.phase==="result"?"inline-flex":"none";
+  $("#boardWrap").classList.toggle("result-mode",state.phase==="result");
+  document.querySelectorAll(".stake-btn, #stakeCustom").forEach(b=>b.disabled=!betting);
+}
+function renderBettingAs(){
+  const p=active();
+  $("#asDot").style.setProperty("--c",p?p.color:"#888");
+  $("#asName").textContent=p?p.name:"—";
+  $("#asBal").textContent=p?fmt(p.balance):"0";
+}
+function tableTotal(id){ return state.players.reduce((s,p)=>s+(p.bets[id]||0),0); }
+function renderCellBadges(){
+  const p=active();
+  document.querySelectorAll(".cell").forEach(cell=>{
+    const id=cell.dataset.bet;
+    const mine=p?(p.bets[id]||0):0;
+    const tot=tableTotal(id);
+    const badge=cell.querySelector(".stake-badge");
+    const totEl=cell.querySelector(".table-total");
+    if(mine>0){ badge.hidden=false; badge.textContent=fmt(mine); }
+    else badge.hidden=true;
+    if(tot>0 && tot!==mine){ totEl.hidden=false; totEl.textContent=fmt(tot); }
+    else totEl.hidden=true;
+    // result highlighting
+    cell.classList.toggle("win", state.phase==="result" && state.winning.has(id));
+    cell.classList.toggle("lostbet", state.phase==="result" && mine>0 && !state.winning.has(id));
+  });
+}
+function renderResultBanner(){
+  const bn=$("#resultBanner");
+  if(state.phase!=="result"){ bn.classList.remove("show"); return; }
+  const ctx=context(state.dice);
+  $("#rbDice").innerHTML=state.dice.map(v=>dieHTML(v,"lg")).join("");
+  $("#rbEq").textContent="= "+ctx.sum;
+  $("#rbTags").innerHTML=resultTags(ctx).map(t=>`<span class="rtag ${t.warn?"warn":""}">${t.t}</span>`).join("");
+  bn.classList.add("show");
+}
+function renderSidebar(){
+  const list=$("#plist"); list.innerHTML="";
+  state.players.forEach(p=>{
+    const staked=objSum(p.bets);
+    const row=el("button","prow"+(p.id===state.activeId?" active":"")+(p.balance<=0&&staked<=0?" broke":""));
+    row.dataset.id=p.id;
+    let netHTML="";
+    if(state.phase==="result" && p.lastNet!==null){
+      const cls=p.lastNet>0?"win":p.lastNet<0?"lose":"zero";
+      const sign=p.lastNet>0?"+":"";
+      netHTML=`<span class="pnet ${cls}">${sign}${fmt(p.lastNet)}</span>`;
+    }else{
+      netHTML=`<span class="pbal">${fmt(p.balance)}</span>`;
+    }
+    row.innerHTML=`
+      <span class="dot" style="--c:${p.color}"></span>
+      <span class="pname">${escapeHTML(p.name)}</span>
+      ${netHTML}
+      <span class="pmeta">${state.phase==="result"&&p.lastNet!==null
+          ? `<span class="staked coin">${fmt(p.balance)}</span>`
+          : (staked>0?`<span class="staked">staked <b>${fmt(staked)}</b></span>`:`<span class="staked" style="color:var(--muted-2)">no bets</span>`)}
+      </span>`;
+    row.addEventListener("click",()=>{ state.activeId=p.id; renderBettingAs(); renderCellBadges(); renderSidebar(); });
+    row.addEventListener("dblclick",()=>openManage(p.id));
+    list.appendChild(row);
+  });
+  $("#sideCount").textContent=state.players.length+" / 20";
+}
+function renderPot(){
+  const pot=state.players.reduce((s,p)=>s+objSum(p.bets),0);
+  $("#potTotal").textContent=fmt(pot);
+}
+function renderHouse(){
+  const card=$("#houseCard"); if(!card) return;
+  const pl=state.dealer;
+  card.className="house-card "+(pl>0?"up":pl<0?"down":"flat");
+  const sign=pl>0?"+":pl<0?"−":"";
+  $("#housePL").textContent=sign+fmt(Math.abs(pl));
+  $("#houseCap").textContent=pl>0?"house is ahead":pl<0?"house is behind":"break even";
+  const rd=$("#houseRound");
+  if(state.history.length){
+    const d=state.dealerLast, s=d>0?"+":d<0?"−":"";
+    rd.textContent=(state.phase==="result"?"this round ":"last round ")+s+fmt(Math.abs(d));
+  }else rd.textContent="";
+}
+function escapeHTML(s){ return s.replace(/[&<>"']/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[m])); }
+
+/* =============================================================
+ *  Stake buttons
+ * ============================================================= */
+function buildStakeButtons(){
+  const box=$("#stakes");
+  const custom=$("#stakeCustom");
+  [...box.querySelectorAll(".stake-btn")].forEach(b=>b.remove());
+  STAKE_PRESETS.forEach(v=>{
+    const b=el("button","stake-btn"+(v===state.stake?" on":""));
+    b.textContent=v; b.dataset.v=v;
+    b.addEventListener("click",()=>{ state.stake=v; custom.value=""; syncStakeButtons(); });
+    box.insertBefore(b,custom);
+  });
+  // The custom-stake input listener is attached ONCE in wire(), not here.
+}
+function syncStakeButtons(custom){
+  document.querySelectorAll(".stake-btn").forEach(b=>b.classList.toggle("on",!custom&&+b.dataset.v===state.stake));
+}
+
+/* =============================================================
+ *  Modals
+ * ============================================================= */
+function openModal(title,html){
+  $("#modalTitle").textContent=title;
+  $("#modalBody").innerHTML=html;
+  $("#modalBack").classList.add("on");
+}
+function closeModal(){ $("#modalBack").classList.remove("on"); }
+
+function openPayouts(){
+  const rows=[
+    ["grp","Even Money"],
+    ["Small (4–10) / Big (11–17)","1 : 1"],
+    ["Odd / Even total","1 : 1"],
+    ["grp","Totals"],
+    ["4 or 17","60 : 1"],["5 or 16","30 : 1"],["6 or 15","18 : 1"],
+    ["7 or 14","12 : 1"],["8 or 13","8 : 1"],["9 · 10 · 11 · 12","6 : 1"],
+    ["grp","Dice Faces"],
+    ["Single number — one match","1 : 1"],
+    ["Single number — two match","2 : 1"],
+    ["Single number — three match","3 : 1"],
+    ["Two-dice combination","6 : 1"],
+    ["Specific double","10 : 1"],
+    ["Any triple","30 : 1"],
+    ["Specific triple","180 : 1"],
+  ];
+  let body=`<p style="color:var(--muted);font-family:var(--font-cond);margin:0 0 14px">
+    Even-money bets (Big / Small / Odd / Even) <b>lose on any triple</b>. Payouts are shown as winnings-to-stake; your stake is returned on a win.</p>
+    <table class="pay-table"><thead><tr><th>Bet</th><th>Pays</th></tr></thead><tbody>`;
+  rows.forEach(r=>{
+    if(r[0]==="grp") body+=`<tr class="grp"><td colspan="2">${r[1]}</td></tr>`;
+    else body+=`<tr><td>${r[0]}</td><td>${r[1]}</td></tr>`;
+  });
+  body+="</tbody></table>";
+  openModal("Payout table",body);
+}
+function openHistory(){
+  if(!state.history.length){ openModal("Roll history",`<div class="empty">No rolls yet — place bets and roll the dice.</div>`); return; }
+  let body="";
+  state.history.forEach(h=>{
+    body+=`<div class="hist-row">
+      <span class="r">#${h.round}</span>
+      <span class="d">${h.dice.map(v=>dieHTML(v,"mini")).join("")}</span>
+      <span class="s">${h.sum}</span>
+      <span class="t">${h.tags.map(t=>`<span class="rtag ${t.warn?"warn":""}">${t.t}</span>`).join("")}</span>
+    </div>`;
+  });
+  openModal("Roll history",body);
+}
+function openAddPlayer(){
+  if(state.players.length>=20){ toast("Table is full (20 players)"); return; }
+  const defBal=state.players.length?Math.round(state.players.reduce((s,p)=>s+p.balance,0)/state.players.length):1000;
+  openModal("Add player",`
+    <div class="mfield"><label>Name</label><input class="txt" id="npName" maxlength="16" value="Player ${state.players.length+1}"></div>
+    <div class="mfield"><label>Starting balance</label><input class="txt" id="npBal" type="number" min="1" value="${defBal}"></div>
+    <div class="modal-actions">
+      <button class="btn ghost" id="npCancel">Cancel</button>
+      <button class="btn gold" id="npAdd">Add to table</button>
+    </div>`);
+  $("#npAdd").addEventListener("click",()=>{
+    const nm=$("#npName").value.trim()||("Player "+(state.players.length+1));
+    const bal=Math.max(1,Math.floor(+$("#npBal").value||1000));
+    const p=makePlayer(nm,bal,state.players.length);
+    state.players.push(p); closeModal(); renderSidebar();
+    toast(nm+" joined the table");
+  });
+  $("#npCancel").addEventListener("click",closeModal);
+}
+function openManage(id){
+  const p=state.players.find(x=>x.id===id); if(!p) return;
+  openModal("Manage · "+p.name,`
+    <div class="mfield"><label>Name</label><input class="txt" id="mgName" maxlength="16" value="${escapeHTML(p.name)}"></div>
+    <div class="mfield"><label>Balance</label><input class="txt" id="mgBal" type="number" min="0" value="${Math.round(p.balance)}"></div>
+    <div class="mfield"><label>Quick top-up</label>
+      <div class="stakes" style="gap:8px">
+        ${[100,500,1000].map(v=>`<button class="btn sm" data-top="${v}">+${v}</button>`).join("")}
+      </div>
+    </div>
+    <div class="modal-actions">
+      ${state.players.length>2?`<button class="btn ghost" id="mgRemove" style="flex:0 0 auto;color:var(--red-lt);border-color:rgba(232,90,76,.4)">Remove</button>`:""}
+      <button class="btn ghost" id="mgCancel">Cancel</button>
+      <button class="btn gold" id="mgSave">Save</button>
+    </div>`);
+  $("#modalBody").querySelectorAll("[data-top]").forEach(b=>{
+    b.addEventListener("click",()=>{ const bal=$("#mgBal"); bal.value=Math.round(+bal.value||0)+(+b.dataset.top); });
+  });
+  $("#mgSave").addEventListener("click",()=>{
+    if(state.phase==="betting"){ // adjusting balance mid-bet: keep it simple, allow when betting
+    }
+    p.name=$("#mgName").value.trim()||p.name;
+    p.balance=Math.max(0,Math.floor(+$("#mgBal").value||0));
+    closeModal(); renderSidebar(); renderBettingAs();
+  });
+  $("#mgCancel").addEventListener("click",closeModal);
+  const rm=$("#mgRemove");
+  if(rm) rm.addEventListener("click",()=>{
+    if(state.players.length<=2){ toast("Need at least 2 players"); return; }
+    // refund any live bets
+    if(state.phase==="betting") p.balance+=objSum(p.bets);
+    state.players=state.players.filter(x=>x.id!==id);
+    if(state.activeId===id) state.activeId=state.players[0].id;
+    closeModal(); renderAll();
+  });
+}
+function newGame(){
+  openModal("Start a new game?",`
+    <p style="color:var(--muted);font-family:var(--font-cond);font-size:1rem">This clears all balances and returns to setup.</p>
+    <div class="modal-actions">
+      <button class="btn ghost" id="ngCancel">Cancel</button>
+      <button class="btn gold" id="ngConfirm">New game</button>
+    </div>`);
+  $("#ngConfirm").addEventListener("click",()=>{ closeModal(); $("#table").classList.remove("on"); $("#setup").style.display="grid"; });
+  $("#ngCancel").addEventListener("click",closeModal);
+}
+
+/* =============================================================
+ *  Wiring
+ * ============================================================= */
+function wire(){
+  // setup
+  renderSetupDice(); buildNameInputs();
+  $("#pMinus").addEventListener("click",()=>{ $("#pCount").value=clampCount(+$("#pCount").value-1); buildNameInputs(); });
+  $("#pPlus").addEventListener("click",()=>{ $("#pCount").value=clampCount(+$("#pCount").value+1); buildNameInputs(); });
+  $("#pCount").addEventListener("input",()=>buildNameInputs());
+  $("#pCount").addEventListener("change",()=>{ $("#pCount").value=clampCount(+$("#pCount").value); buildNameInputs(); });
+  $("#randomizeNames").addEventListener("click",()=>{
+    const shuffled=FUN_NAMES.slice().sort(()=>Math.random()-0.5);
+    $("#namesGrid").querySelectorAll("input").forEach((inp,i)=>inp.value=shuffled[i%shuffled.length]);
+  });
+  $("#startBtn").addEventListener("click",startGame);
+
+  // table controls
+  $("#rollBtn").addEventListener("click",roll);
+  $("#nextBtn").addEventListener("click",nextRound);
+  $("#nextBtn2").addEventListener("click",nextRound);
+  $("#undoBtn").addEventListener("click",undoBet);
+  $("#clearMineBtn").addEventListener("click",clearMine);
+  $("#clearAllBtn").addEventListener("click",clearAll);
+  $("#repeatBtn").addEventListener("click",repeatBets);
+  $("#addPlayerBtn").addEventListener("click",openAddPlayer);
+  $("#payoutsBtn").addEventListener("click",openPayouts);
+  $("#historyBtn").addEventListener("click",openHistory);
+  $("#newGameBtn").addEventListener("click",newGame);
+
+  // board + custom-stake input — attached ONCE (these elements persist across
+  // games, so attaching per game would stack duplicate handlers).
+  $("#board").addEventListener("click",e=>{const c=e.target.closest(".cell"); if(c) addBet(c.dataset.bet);});
+  $("#board").addEventListener("contextmenu",e=>{const c=e.target.closest(".cell"); if(c){e.preventDefault(); clearArea(c.dataset.bet);}});
+  $("#stakeCustom").addEventListener("input",()=>{
+    const cv=$("#stakeCustom").value;
+    if(cv!==""){ state.stake=Math.max(1,Math.floor(+cv||0)); syncStakeButtons(true); }
+  });
+
+  // modal
+  $("#modalClose").addEventListener("click",closeModal);
+  $("#modalBack").addEventListener("click",e=>{ if(e.target===$("#modalBack")) closeModal(); });
+  document.addEventListener("keydown",e=>{
+    if(e.key==="Escape") closeModal();
+    if($("#modalBack").classList.contains("on")) return;
+    if(!$("#table").classList.contains("on")) return;
+    if(e.key===" "||e.key==="Enter"){
+      if(state.phase==="betting"){ e.preventDefault(); roll(); }
+      else if(state.phase==="result"){ e.preventDefault(); nextRound(); }
+    }
+    if(e.key==="z"&&(e.ctrlKey||e.metaKey)){ e.preventDefault(); undoBet(); }
+  });
+}
+document.addEventListener("DOMContentLoaded",wire);
+</script>
